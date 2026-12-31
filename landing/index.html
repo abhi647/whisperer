@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Whisperer — Meeting cues for Mac</title>
+<meta name="description" content="Follow live transcripts, ask for a speaking cue and keep your next question in sight on macOS.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8ff;color:#142039;font:17px/1.55 -apple-system,BlinkMacSystemFont,Arial,sans-serif}main,header,footer{width:min(1140px,90%);margin:auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:18px}header{height:88px}strong{font-size:22px;letter-spacing:-1px}strong i{display:inline-grid;place-items:center;width:36px;height:36px;background:#263bfa;color:white;border-radius:11px;font-style:normal;margin-right:9px;vertical-align:middle}a{color:inherit;text-underline-offset:5px}nav a{font-size:15px;margin-left:26px;text-decoration:none}.hero{display:grid;grid-template-columns:46% 54%;align-items:center;padding:60px 0 95px}h1,h2,h3,p{margin:0}h1{font-size:clamp(54px,6vw,84px);line-height:1.01;letter-spacing:-.065em;margin:22px 0}em{color:#3147e8;font:italic 1.04em Georgia;letter-spacing:-.06em}p{color:#495875;max-width:420px}small,.label{font-size:14px}.label{font-weight:650;letter-spacing:.09em;text-transform:uppercase;color:#3246d2}.cta,button{display:inline-block;background:#2238e7;color:white;border:0;border-radius:50px;padding:14px 23px;font:600 16px -apple-system,Arial,sans-serif;text-decoration:none;cursor:pointer}.cta{margin:30px 0 12px}.cta:hover,button:hover{background:#11279d}.art{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 75% 15%,#fff0cf,transparent 46%),linear-gradient(140deg,#c3eaff,#939aff 54%,#354cc4);border-radius:32px;padding:75px 9%;min-height:510px;display:grid;align-content:center}.art svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.panel{background:#101934f5;border:1px solid #ffffff4f;color:white;border-radius:22px;padding:28px;box-shadow:0 25px 60px #1c236d55}.panel p{color:#c1cee9}.panel small{color:#94f4db}.panel h3{font-size:clamp(22px,2vw,28px);line-height:1.26;letter-spacing:-.03em;font-weight:500;margin:12px 0 22px}.panel button{background:#eef1ff;color:#19264a;padding:10px 16px;font-size:14px}.panel button:hover{background:#bbcdff}.row{margin-bottom:26px}.panel .row:last-child{margin:26px 0 0}.section{padding:60px 0;border-top:1px solid #cad1e6}h2{font-size:clamp(34px,4vw,52px);letter-spacing:-.05em;line-height:1.1;margin-bottom:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:35px}.grid h3{margin-bottom:10px;letter-spacing:-.03em}details{border-bottom:1px solid #cbd4ea;padding:18px 0}summary{cursor:pointer;font-weight:600}details p{margin-top:12px;max-width:760px}footer{padding:32px 0;font-size:14px}dialog{border:0;border-radius:24px;padding:32px;color:inherit;max-width:min(90%,530px)}dialog::backdrop{background:#10193499}dialog button{margin-top:22px}
+@media(max-width:850px){.hero,.grid{grid-template-columns:1fr;gap:36px}.hero{padding:36px 0 58px}.art{padding:40px 5%;min-height:0}.panel{padding:20px}nav a:first-child{display:none}nav a{margin-left:10px}header{height:70px}strong{font-size:19px}.section{padding:40px 0}}
+</style>
+<header><strong><i>∿</i>Whisperer</strong><nav><a href="#workflow">How it works</a><a href="#privacy">Privacy</a></nav></header>
+<main><section class="hero"><div><div class="label">Meeting copilot for Mac</div>
+<h1>Stay present.<br><em>Find the words.</em></h1>
+<p>Follow the conversation with a live transcript. When a tough question comes up, ask for a short reply you can read at a glance.</p>
+<button class="cta" onclick="document.querySelector('dialog').showModal()">Get Whisperer for Mac</button><br><small>Private preview · macOS 26 or later</small></div>
+<div class="art" id="demo"><svg viewBox="0 0 600 500" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div class="panel"><div class="row"><small>∿ &nbsp; Sample conversation</small><small id="num">1 / 3</small></div>
+<div aria-live="polite"><p id="question">“Can we launch in six weeks?”</p>
+<h3 id="cue">We can aim for six weeks. I’d like to check two dependencies before we commit.</h3>
+<small>ASK NEXT</small><p id="ask">Which parts have to be live on day one?</p></div>
+<div class="row"><small>Interactive demo</small><button id="next">Next example</button></div></div></div></section>
+<section class="section" id="workflow"><h2>From first question to follow-up.</h2><div class="grid">
+<div><h3>Choose what to hear</h3><p>Use your microphone, Mac playback, or both. Separate source labels help you follow each side of the call.</p></div>
+<div><h3>Keep a cue in view</h3><p>Ask Claude for a suggestion. The floating teleprompter holds your place until you advance. Press ⇧⌥⌘H to hide it.</p></div>
+<div><h3>Take the transcript with you</h3><p>Export text before quitting, or bring in an existing transcript from a TXT, VTT, SRT or compatible Fathom JSON file.</p></div></div></section>
+<section class="section" id="privacy"><h2>Before your first call</h2>
+<details open><summary>Can others see my cues?</summary><p>Sharing your whole display can expose Whisperer. Share only the presentation window or tab and check the receiving view before revealing cues.</p></details>
+<details><summary>Where does my audio go?</summary><p>Get everyone’s consent first. Apple Speech may process selected audio remotely. Mac playback includes other apps and notifications. Export your transcript before closing the app.</p></details>
+<details><summary>Do I need an AI subscription?</summary><p>Transcription works without a Claude key. Optional cues require your own Anthropic API key and may incur usage charges. A request sends up to four recent turns, the meeting name and scope to Anthropic. Automatic questions are opt-in.</p></details>
+<details><summary>Which Macs are supported?</summary><p>The preview targets macOS 26 or later on Apple silicon and Intel. This is a native Mac app. Windows and mobile devices are not supported.</p></details></section></main>
+<footer><b>Whisperer</b><a href="#demo">Try the examples</a></footer>
+<dialog><h2>Mac preview</h2><p>Public downloads are closed while we finish Apple signing and release checks. You can try the examples here without installing anything or sharing audio.</p><form method="dialog"><button>Back to the preview</button></form></dialog>
+<script>
+const $=id=>document.getElementById(id),svg=document.querySelector('svg');
+for(let i=0;i<64;i++)svg.insertAdjacentHTML('beforeend','<path fill="none" stroke="#ffffff78" d="M-10 '+(70+i*4)+' C190 '+(-170+i*5)+' 310 '+(750-i*3)+' 630 '+(270+i*4)+'"/>');
+const examples=[['question','cue','ask'].map(k=>$(k).textContent),['“What if the migration fails?”','We can run both systems in parallel and agree on a rollback point before switching over.','Which reports should we reconcile first?'],['“Can you lower the cost?”','Let’s separate the essentials from what can wait. Then we can price a smaller first phase.','What budget should we design around?']];
+let current=0;$('next').onclick=()=>{current=(current+1)%3;['question','cue','ask'].forEach((k,i)=>$(k).textContent=examples[current][i]);$('num').textContent=(current+1)+' / 3'}
+</script></html>

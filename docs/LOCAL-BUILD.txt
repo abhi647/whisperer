@@ -1,0 +1,8 @@
+Whisperer for macOS 26 or newer — internal build
+
+This copy is ad-hoc signed and has not been notarized by Apple.
+Do not distribute it to customers. If blocked, use the signed release when available.
+Drag Whisperer into Applications, eject this disk and launch from Applications.
+Confirm participant consent before starting. Mac audio captures other apps too.
+Apple Speech may process selected audio remotely. Claude cues require your own key.
+Share one presentation window. Entire-display sharing may expose your cues.
