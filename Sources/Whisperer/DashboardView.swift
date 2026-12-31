@@ -1,6 +1,8 @@
 import SwiftUI
+import StoreKit
 
 struct DashboardView: View {
+    @StateObject private var pro = ProAccess()
     @State private var confirmClear = false
     @EnvironmentObject private var model: AppModel
     @Environment(\.openWindow) private var openWindow
@@ -22,6 +24,8 @@ struct DashboardView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 980, minHeight: 680)
+        .task { await pro.refresh() }
+        .task { await pro.observe() }
         .confirmationDialog("Clear the transcript and cues? This cannot be undone.", isPresented: $confirmClear) {
             Button("Clear session", role: .destructive) { model.clearSession() }
         }
@@ -194,6 +198,7 @@ struct DashboardView: View {
         VStack(spacing: 0) {
             HStack(alignment: .center) {
                 pageHeader(eyebrow: "SESSION RECORD", title: "Transcript", subtitle: "Search, copy, or export the current conversation.") { EmptyView() }
+                Button("Import…") { model.importMeeting() }.disabled(model.sessionOpen || !model.transcript.isEmpty)
                 Button("Copy", systemImage: "doc.on.doc") { model.copyTranscript() }.disabled(model.transcript.isEmpty)
                 Button("Export…", systemImage: "square.and.arrow.up") { model.exportTranscript() }.disabled(model.transcript.isEmpty)
                 Menu {
@@ -245,6 +250,19 @@ struct DashboardView: View {
                 }
                 .disabled(model.sessionOpen || !model.transcript.isEmpty)
                 .whispererCard()
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Private teleprompter").font(.headline)
+                    Text(model.shortcutAvailable ? "Hide from any app with ⇧⌥⌘H." : "Global shortcut unavailable. Use the menu bar to hide.")
+                    Text("Transcript imports · Fathom JSON, TXT, SRT and VTT exports from meeting assistants. Open Transcript → Import.")
+                    Text("Whisperer Pro · lifetime Markdown export").font(.headline)
+                    if pro.unlocked {
+                        Button("Export Markdown…") { model.exportTranscript(markdown: true) }.disabled(model.transcript.isEmpty)
+                    } else if let product = pro.product {
+                        Button("Unlock for " + product.displayPrice) { Task { await pro.purchase() } }
+                    } else { Text("Purchases unavailable in this build.") }
+                    Button("Restore purchases") { Task { await pro.restore() } }
+                    if !pro.message.isEmpty { Text(pro.message) }
+                }.whispererCard()
                 NoticeBanner(message: "Whisperer does not attempt to hide itself from screen sharing. Verify what is being shared before every meeting.", tone: .privacy)
             }
             .padding(30).frame(maxWidth: 980, alignment: .leading)

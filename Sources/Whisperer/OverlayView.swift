@@ -31,13 +31,20 @@ struct OverlayView: View {
             }
 
             if model.showPrivacyWarning {
-                Label("Screen sharing may show this window. Hide it before sharing.", systemImage: "exclamationmark.shield")
+                Label("Private mode · Share only a different window or tab. Full-screen sharing can expose cues.", systemImage: "exclamationmark.shield")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(WhispererTheme.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if let cue = model.activeCue {
+            if model.shortcutAvailable { Text("Hide from any app  ⇧⌥⌘H").font(.caption) }
+            if !model.revealed {
+                Text("Cues concealed").font(.title2.bold())
+                Button("I checked the share preview — reveal cues") { model.revealed = true }
+            } else {
+                Button("Conceal cues") { model.revealed = false }
+            }
+            if model.revealed, let cue = model.activeCue {
                 Text("SAY NOW")
                     .font(.system(size: 11, weight: .bold))
                     .tracking(1)
@@ -84,7 +91,7 @@ struct OverlayView: View {
                     }
                     .buttonStyle(.borderless)
                 }
-            } else {
+            } else if model.revealed {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(model.isCapturing ? "Listening for a question" : model.status.rawValue)
                         .font(.title2.weight(.semibold))

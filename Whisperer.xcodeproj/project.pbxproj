@@ -10,6 +10,7 @@
 		039A94A519C7086BC5C8B04C /* ClaudeCueProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED8A2264D8245F62C08DDC3F /* ClaudeCueProvider.swift */; };
 		1521170E951C9223C7462587 /* WhispererApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7333B844A64C8953F12641C7 /* WhispererApp.swift */; };
 		159184181EBF20E58C6C0A56 /* MicrophoneCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F580C725157CE6AFBF331CB3 /* MicrophoneCaptureService.swift */; };
+		182EAF623D68BDADD43E4BBB /* PrivateMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D7C9C24072912C88E94F9BD /* PrivateMode.swift */; };
 		2C86B51E3404EE0D86776411 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD7E1C720665086AEF43609C /* Theme.swift */; };
 		350432F52DC275BC340D0C63 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA578FDE0FA3753F77D908D5 /* AppModel.swift */; };
 		58743A4CA9C0EED8500822CE /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D379F1F661FDE2E2B5F53AB /* KeychainStore.swift */; };
@@ -34,6 +35,7 @@
 
 /* Begin PBXFileReference section */
 		20FBE71E75794271870D22B8 /* CueQueueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CueQueueTests.swift; sourceTree = "<group>"; };
+		2D7C9C24072912C88E94F9BD /* PrivateMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateMode.swift; sourceTree = "<group>"; };
 		4B1CEF2EDDB4F3829397085E /* CapturePermissions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapturePermissions.swift; sourceTree = "<group>"; };
 		4D379F1F661FDE2E2B5F53AB /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		5E5BBFA0CD7622FFF021A550 /* WhispererTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WhispererTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -92,6 +94,7 @@
 				EB5340316ACE5F4AB25CC622 /* DashboardView.swift */,
 				7FD70D3A11162B05CFDAD02A /* Models.swift */,
 				7B681B262F0D71073BCB72C6 /* OverlayView.swift */,
+				2D7C9C24072912C88E94F9BD /* PrivateMode.swift */,
 				AD7E1C720665086AEF43609C /* Theme.swift */,
 				7333B844A64C8953F12641C7 /* WhispererApp.swift */,
 				4E9F2B028BFE2EF2BF342105 /* AI */,
@@ -218,6 +221,7 @@
 				159184181EBF20E58C6C0A56 /* MicrophoneCaptureService.swift in Sources */,
 				AB28598255D4AC457F9AB7B8 /* Models.swift in Sources */,
 				A414C223583830306F566E82 /* OverlayView.swift in Sources */,
+				182EAF623D68BDADD43E4BBB /* PrivateMode.swift in Sources */,
 				6EF647C3130AD6BDA7C95CCE /* SpeechTranscriptionService.swift in Sources */,
 				D61FD9201520F23A81772947 /* SystemAudioCapture.swift in Sources */,
 				2C86B51E3404EE0D86776411 /* Theme.swift in Sources */,

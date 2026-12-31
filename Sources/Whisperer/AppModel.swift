@@ -12,7 +12,27 @@ final class AppModel: ObservableObject {
     @Published var selectedScope: KnowledgeScope = .general
     @Published var customerName = "Unmatched meeting"
     @Published var consentConfirmed = false
-    @Published var overlayVisible = false
+    @Published var overlayVisible = false {
+        didSet { if !overlayVisible { revealed = false } }
+    }
+    @Published var revealed = false
+    @Published var shortcutAvailable = false
+
+    func importMeeting() {
+        guard !sessionOpen, transcript.isEmpty else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.plainText, .json] + ["vtt", "srt"].compactMap { UTType(filenameExtension: $0) }
+        guard panel.runModal() == .OK, let url = panel.url, !sessionOpen, transcript.isEmpty else { return }
+        do {
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            let data = try handle.read(upToCount: 5_000_001) ?? Data()
+            transcript = try MeetingImport.parse(data, extension: url.pathExtension.lowercased())
+            status = .stopped
+            consentConfirmed = false
+            lastError = nil
+        } catch { lastError = "Import failed. Choose a transcript under 5 MB in TXT, VTT, SRT or Fathom JSON format." }
+    }
     @Published var focusMode = false
     @Published var expanded = false
     @Published var showPrivacyWarning = true
@@ -70,6 +90,7 @@ final class AppModel: ObservableObject {
     }
 
     private func suspendCapture() {
+        revealed = false
         cueTask?.cancel()
         cueTask = nil
         generating = false
@@ -99,15 +120,16 @@ final class AppModel: ObservableObject {
         NSPasteboard.general.setString(transcriptText, forType: .string)
     }
 
-    func exportTranscript() {
+    func exportTranscript(markdown: Bool = false) {
         guard !transcript.isEmpty else { return }
         let panel = NSSavePanel()
         panel.title = "Export transcript"
-        panel.nameFieldStringValue = "\(sanitizedCustomerName)-transcript.txt"
-        panel.allowedContentTypes = [.plainText]
+        panel.nameFieldStringValue = "\(sanitizedCustomerName)-transcript.\(markdown ? "md" : "txt")"
+        panel.allowedContentTypes = [markdown ? (UTType(filenameExtension: "md") ?? .plainText) : .plainText]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try transcriptText.write(to: url, atomically: true, encoding: .utf8)
+            let contents = markdown ? "# Meeting transcript\n\n" + transcript.map { "**\($0.speaker)**\n\n    " + $0.text.replacingOccurrences(of: "\n", with: "\n    ") }.joined(separator: "\n\n") : transcriptText
+            try contents.write(to: url, atomically: true, encoding: .utf8)
             lastError = nil
         } catch {
             lastError = "The transcript could not be exported: \(error.localizedDescription)"
@@ -262,7 +284,8 @@ final class AppModel: ObservableObject {
     private var transcriptText: String {
         let heading = "\(customerName)\nExported \(Date().formatted(date: .abbreviated, time: .shortened))\n"
         let body = transcript.map { turn in
-            "[\(turn.timestamp.formatted(date: .omitted, time: .shortened))] \(turn.speaker): \(turn.text)"
+            if turn.language == "Imported" { return "\(turn.speaker): \(turn.text)" }
+            return "[\(turn.timestamp.formatted(date: .omitted, time: .shortened))] \(turn.speaker): \(turn.text)"
         }.joined(separator: "\n\n")
         return "\(heading)\n\(body)\n"
     }

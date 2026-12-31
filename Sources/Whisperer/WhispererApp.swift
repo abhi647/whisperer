@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @main
@@ -9,6 +10,7 @@ struct WhispererApp: App {
         WindowGroup("Whisperer", id: "dashboard") {
             DashboardView()
                 .environmentObject(model)
+                .task { model.shortcutAvailable = HideShortcut.shared.register() }
 
         }
         .defaultSize(width: 980, height: 680)
@@ -17,6 +19,7 @@ struct WhispererApp: App {
             OverlayWindowRoot()
                 .environmentObject(model)
         }
+        .restorationBehavior(.disabled)
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .defaultPosition(.topTrailing)
@@ -37,6 +40,18 @@ private struct OverlayWindowRoot: View {
 
     var body: some View {
         OverlayView()
+            .onReceive(NotificationCenter.default.publisher(for: HideShortcut.hide)) { _ in
+                model.overlayVisible = false
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+                model.overlayVisible = false
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
+                if note.object as? NSWindow === window { model.overlayVisible = false }
+            }
+            .onReceive(Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()) { _ in
+                if window?.hasActiveWindowSharingSession == true { model.overlayVisible = false }
+            }
             .background(WindowReader { discoveredWindow in
                 window = discoveredWindow
                 configure(discoveredWindow)

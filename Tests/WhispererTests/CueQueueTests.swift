@@ -29,6 +29,28 @@ final class CueQueueTests: XCTestCase {
         XCTAssertTrue(model.cueQueue.isEmpty)
     }
 
+    func testHideRelocksOverlay() {
+        let model = AppModel(service: FakeSpeech())
+        model.overlayVisible = true
+        model.revealed = true
+        model.overlayVisible = false
+        model.overlayVisible = true
+        XCTAssertFalse(model.revealed)
+        model.revealed = true
+        model.stopSession()
+        XCTAssertFalse(model.revealed)
+    }
+
+    func testMeetingImports() throws {
+        let json = #"{"transcript":[{"speaker":{"display_name":"Alice"},"text":"Hello"}]}"#
+        let turns = try MeetingImport.parse(Data(json.utf8), extension: "json")
+        XCTAssertEqual(turns.first?.speaker, "Alice")
+        XCTAssertEqual(turns.first?.text, "Hello")
+        let captions = "WEBVTT\n\n1\n00:00:00.000 --> 00:00:01.000\nTest phrase"
+        XCTAssertEqual(try MeetingImport.parse(Data(captions.utf8), extension: "vtt").map(\.text), ["Test phrase"])
+        XCTAssertThrowsError(try MeetingImport.parse(Data("{}".utf8), extension: "json"))
+    }
+
     func testPlaybackCopiesMonoPCMBeforeFrameworkReusesMemory() throws {
         let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1))
         let original = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480))
