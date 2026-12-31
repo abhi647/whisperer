@@ -18,7 +18,8 @@ final class AppModel: ObservableObject {
     @Published var showPrivacyWarning = true
     @Published var automaticCues = false
     @Published private(set) var generating = false
-    @Published var incomingAudio = AudioChannel(name: "System audio (coming soon)", level: 0, isAvailable: false)
+    @Published var source: CaptureSource = .microphone
+    @Published var incomingAudio = AudioChannel(name: "Mac audio", level: 0, isAvailable: false)
     @Published var microphone = AudioChannel(name: "Mac microphone", level: 0, isAvailable: false)
     @Published var lastError: String?
     @Published var anthropicKeyInput = ""
@@ -30,9 +31,13 @@ final class AppModel: ObservableObject {
     private var cueTask: Task<Void, Never>?
     private let keychain = KeychainStore()
     private var microphoneTask: Task<Void, Never>?
-    private var partialTranscriptID: UUID?
+    private var playbackTask: Task<Void, Never>?
+    private let playbackService: any Transcribing
+    private var partialIDs: [CaptureSource: UUID] = [:]
 
-    init(service: any Transcribing = SpeechTranscriptionService()) {
+    init(service: any Transcribing = SpeechTranscriptionService(),
+         playback: any Transcribing = SpeechTranscriptionService(systemAudio: true)) {
+        playbackService = playback
         transcriptionService = service
         hasAnthropicKey = ((try? keychain.value(for: .anthropicAPIKey)) ?? nil)?.isEmpty == false
     }
@@ -52,7 +57,7 @@ final class AppModel: ObservableObject {
         sessionStartedAt = .now
         sessionEndedAt = nil
         overlayVisible = false
-        startMicrophoneCapture()
+        startCapture()
     }
 
     func stopSession() {
@@ -68,10 +73,14 @@ final class AppModel: ObservableObject {
         cueTask?.cancel()
         cueTask = nil
         generating = false
-        partialTranscriptID = nil
+        partialIDs.removeAll()
         microphone.isAvailable = false
         microphoneTask?.cancel()
         microphoneTask = nil
+        playbackTask?.cancel()
+        playbackTask = nil
+        playbackService.stop()
+        incomingAudio.isAvailable = false
         transcriptionService.stop()
         incomingAudio.level = 0
         microphone.level = 0
@@ -110,7 +119,7 @@ final class AppModel: ObservableObject {
         transcript.removeAll()
         cueQueue.removeAll()
         activeCue = nil
-        partialTranscriptID = nil
+        partialIDs.removeAll()
         sessionStartedAt = nil
         sessionEndedAt = nil
         consentConfirmed = false
@@ -120,7 +129,7 @@ final class AppModel: ObservableObject {
 
     func togglePause() {
         if status == .paused && consentConfirmed {
-            startMicrophoneCapture()
+            startCapture()
         } else if isCapturing || status == .preparing {
             suspendCapture()
             status = .paused
@@ -173,52 +182,63 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func startMicrophoneCapture() {
+    private func startCapture() {
         status = .preparing
-        microphoneTask?.cancel()
-        microphoneTask = Task {
+        lastError = nil
+        if source != .microphone { playbackTask = consume(playbackService, from: .system) }
+        if source != .system { microphoneTask = consume(transcriptionService, from: .microphone) }
+    }
+
+    private func consume(_ service: any Transcribing, from channel: CaptureSource) -> Task<Void, Never> {
+        Task {
             do {
-                let updates = try await transcriptionService.start()
+                try Task.checkCancellation()
+                let updates = try await service.start()
                 try Task.checkCancellation()
                 for try await update in updates {
-                    guard !Task.isCancelled else { break }
+                    try Task.checkCancellation()
                     if update.text.isEmpty {
-                        microphone.isAvailable = true
-                        status = .listening
-                        microphone.level = update.audioLevel
-                        continue
+                        if channel == .system {
+                            incomingAudio.isAvailable = true
+                            incomingAudio.level = update.audioLevel
+                        } else {
+                            microphone.isAvailable = true
+                            microphone.level = update.audioLevel
+                        }
+                        if status == .preparing { status = .listening }
+                    } else {
+                        applyTranscript(update, from: channel)
                     }
-                    applyTranscript(update)
                 }
-                throw TranscriptionError.microphoneUnavailable
+                throw PlaybackError.unavailable
             } catch {
                 guard !Task.isCancelled else { return }
-                stopSession()
-                lastError = error.localizedDescription
-                status = .unavailable
+                suspendCapture()
+                status = .paused
+                lastError = channel.rawValue + " paused the session. " + error.localizedDescription
             }
         }
     }
 
-    private func applyTranscript(_ update: TranscriptionUpdate) {
-        if let id = partialTranscriptID,
+    private func applyTranscript(_ update: TranscriptionUpdate, from channel: CaptureSource) {
+        if let id = partialIDs[channel],
            let index = transcript.firstIndex(where: { $0.id == id }) {
             transcript[index].text = update.text
             transcript[index].isFinal = update.isFinal
         } else {
-            let turn = TranscriptTurn(speaker: "Microphone", text: update.text, language: Locale.current.localizedString(forIdentifier: Locale.current.identifier) ?? "Local", isFinal: update.isFinal)
+            let turn = TranscriptTurn(speaker: channel.rawValue, text: update.text, language: Locale.current.localizedString(forIdentifier: Locale.current.identifier) ?? "Local", isFinal: update.isFinal)
             transcript.append(turn)
-            partialTranscriptID = turn.id
+            partialIDs[channel] = turn.id
         }
 
         guard update.isFinal else { return }
-        partialTranscriptID = nil
-        if automaticCues && update.text.contains("?") { requestCue() }
+        partialIDs[channel] = nil
+        if automaticCues && (source != .both || channel == .system) && update.text.contains("?") { requestCue() }
     }
 
     func requestCue() {
         guard isCapturing, !transcript.isEmpty, !generating else { return }
-        let text = String(transcript.suffix(4).map(\.text).joined(separator: "\n").suffix(3000))
+        let text = String(transcript.suffix(4).map { $0.speaker + ": " + $0.text }.joined(separator: "\n").suffix(3000))
         guard let apiKey = try? keychain.value(for: .anthropicAPIKey), !apiKey.isEmpty else {
             lastError = "Transcript captured. Add an Anthropic API key to generate live cues."
             return

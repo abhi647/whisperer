@@ -36,6 +36,10 @@ protocol Transcribing: AnyObject {
 
 @MainActor
 final class SpeechTranscriptionService: Transcribing {
+    private let playback: SystemAudioCapture?
+    init(systemAudio: Bool = false) {
+        playback = systemAudio ? SystemAudioCapture() : nil
+    }
     private let microphone = MicrophoneCaptureService()
     private var pump: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
@@ -51,7 +55,7 @@ final class SpeechTranscriptionService: Transcribing {
     func start() async throws -> AsyncThrowingStream<TranscriptionUpdate, Error> {
         stop()
 
-        guard await permissions.requestMicrophone() == .authorized else {
+        if playback == nil, await permissions.requestMicrophone() != .authorized {
             throw TranscriptionError.microphonePermissionDenied
         }
         try Task.checkCancellation()
@@ -63,7 +67,9 @@ final class SpeechTranscriptionService: Transcribing {
             throw TranscriptionError.recognizerUnavailable
         }
 
-        let frames = try await microphone.start()
+        let frames: AsyncStream<AudioFrame>
+        if let playback { frames = try await playback.start() }
+        else { frames = try await microphone.start() }
         try Task.checkCancellation()
         self.recognizer = recognizer
         let (stream, output) = AsyncThrowingStream<TranscriptionUpdate, Error>.makeStream()
@@ -78,7 +84,9 @@ final class SpeechTranscriptionService: Transcribing {
                 recognitionRequest?.append(frame.buffer)
                 output.yield(.init(text: "", isFinal: false, audioLevel: frame.buffer.normalizedLevel))
             }
+            if !Task.isCancelled { output.finish(throwing: PlaybackError.unavailable) }
         }
+        if playback != nil { return stream }
         watchdog = Task { [weak self] in
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
@@ -131,6 +139,7 @@ final class SpeechTranscriptionService: Transcribing {
         pump = nil
         watchdog?.cancel()
         watchdog = nil
+        playback?.stop()
         microphone.stop()
         recognizer = nil
         recognitionRequest?.endAudio()

@@ -31,8 +31,8 @@
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>Whisperer converts microphone audio into a live transcript only during a consented meeting session.</string>
+    <string>Whisperer converts selected microphone or Mac playback audio into a live transcript only during a consented meeting session.</string>
     <key>NSScreenCaptureUsageDescription</key>
-    <string>Whisperer captures only the system audio and screen source you explicitly select during an active meeting session.</string>
+    <string>When Mac audio is selected, Whisperer transcribes playback from other apps, including calls and notifications. No screen frames are saved.</string>
 </dict>
 </plist>

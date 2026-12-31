@@ -18,6 +18,7 @@
 		AB28598255D4AC457F9AB7B8 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FD70D3A11162B05CFDAD02A /* Models.swift */; };
 		C84182F0272E2249D5850737 /* CueQueueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20FBE71E75794271870D22B8 /* CueQueueTests.swift */; };
 		CA70D7238C62E1E9A20F8843 /* CapturePermissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1CEF2EDDB4F3829397085E /* CapturePermissions.swift */; };
+		D61FD9201520F23A81772947 /* SystemAudioCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF251683236C6B1712D3B29E /* SystemAudioCapture.swift */; };
 		DFA2F4761FF27CBC5907E4CE /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB5340316ACE5F4AB25CC622 /* DashboardView.swift */; };
 /* End PBXBuildFile section */
 
@@ -46,6 +47,7 @@
 		EB5340316ACE5F4AB25CC622 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
 		ED8A2264D8245F62C08DDC3F /* ClaudeCueProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCueProvider.swift; sourceTree = "<group>"; };
 		F580C725157CE6AFBF331CB3 /* MicrophoneCaptureService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneCaptureService.swift; sourceTree = "<group>"; };
+		FF251683236C6B1712D3B29E /* SystemAudioCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAudioCapture.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -54,6 +56,7 @@
 			children = (
 				4B1CEF2EDDB4F3829397085E /* CapturePermissions.swift */,
 				F580C725157CE6AFBF331CB3 /* MicrophoneCaptureService.swift */,
+				FF251683236C6B1712D3B29E /* SystemAudioCapture.swift */,
 			);
 			path = Capture;
 			sourceTree = "<group>";
@@ -216,6 +219,7 @@
 				AB28598255D4AC457F9AB7B8 /* Models.swift in Sources */,
 				A414C223583830306F566E82 /* OverlayView.swift in Sources */,
 				6EF647C3130AD6BDA7C95CCE /* SpeechTranscriptionService.swift in Sources */,
+				D61FD9201520F23A81772947 /* SystemAudioCapture.swift in Sources */,
 				2C86B51E3404EE0D86776411 /* Theme.swift in Sources */,
 				1521170E951C9223C7462587 /* WhispererApp.swift in Sources */,
 			);

@@ -42,7 +42,7 @@ struct DashboardView: View {
                     LiveDot(isActive: model.isCapturing)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.status.rawValue).font(.caption.weight(.semibold))
-                        Text(model.isCapturing ? "Microphone capture active" : "Capture is off")
+                        Text(model.isCapturing ? "Audio capture active" : model.status.rawValue)
                             .font(.caption2).foregroundStyle(.secondary)
                     }
                 }
@@ -85,7 +85,7 @@ struct DashboardView: View {
                 .frame(width: 58, height: 58)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(model.isCapturing ? "Whisperer is listening" : "Ready when you are").font(.title2.weight(.semibold))
-                    Text(model.isCapturing ? "Use Suggest reply to send recent speech to Claude." : "Apple Speech may process microphone audio remotely.")
+                    Text(model.isCapturing ? "Use Suggest reply to send recent speech to Claude." : "Apple Speech may process selected audio remotely.")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -98,6 +98,16 @@ struct DashboardView: View {
                 }
             }
             Divider()
+            Picker("Audio source", selection: $model.source) {
+                ForEach(CaptureSource.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .disabled(model.sessionOpen)
+            .onChange(of: model.source) { model.consentConfirmed = false }
+            if model.source != .microphone {
+                Text("Mac audio includes all other apps and notifications, even through headphones. Silence unrelated apps before starting.")
+                    .font(.callout).foregroundStyle(.orange)
+            }
             if !model.sessionOpen && !model.transcript.isEmpty {
                 Text("Export your transcript before clearing it to start another meeting.")
                 HStack {
@@ -111,7 +121,7 @@ struct DashboardView: View {
                 Button(model.generating ? "Thinking…" : "Suggest reply") { model.requestCue() }
                     .disabled(!model.isCapturing || model.transcript.isEmpty || model.generating)
             }
-            Text("Claude receives up to four recent turns, the meeting name and scope. Audio comes from your microphone only.")
+            Text("Claude receives up to four recent turns, the meeting name and scope.")
                 .font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 12) {
                 Toggle(isOn: $model.consentConfirmed) {
@@ -147,7 +157,7 @@ struct DashboardView: View {
             SectionHeading("Capture health", icon: "waveform.path.ecg")
             LevelMeter(channel: model.microphone)
             LevelMeter(channel: model.incomingAudio)
-            Text("System audio capture is planned; microphone transcription is live today.").font(.caption).foregroundStyle(.tertiary)
+            Text("Use Both with headphones. With speakers, the microphone may pick up playback twice.").font(.caption).foregroundStyle(.tertiary)
         }
         .whispererCard().frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -155,7 +165,8 @@ struct DashboardView: View {
     private var readinessCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeading("Session checks", icon: "checkmark.seal")
-            Text(model.microphone.isAvailable ? "Microphone receiving audio" : "Microphone inactive")
+            if model.source != .system { Text(model.microphone.isAvailable ? "Microphone receiving audio" : "Microphone inactive") }
+            if model.source != .microphone { Text(model.incomingAudio.isAvailable ? "Mac audio receiving frames" : "No Mac audio frames yet") }
             Text(model.hasAnthropicKey ? "Claude key saved · connection unverified" : "Add a Claude key in Settings")
             Text("Hide the teleprompter before screen sharing.").foregroundStyle(.secondary)
         }

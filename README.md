@@ -18,7 +18,9 @@ This repository implements a native M1/M2 development slice:
 - live session duration, capture readiness, and explicit provider/privacy states;
 - a simulated customer question for product and accessibility testing.
 
-The microphone path uses real, permission-gated audio capture and live transcription. When a user explicitly stores an Anthropic API key in the app, final transcript turns can generate structured cues with Claude Haiku. The app still does **not** capture meeting/system audio, ground answers in imported knowledge, or claim to hide itself from screen sharing.
+Choose Microphone, Mac audio, or Both before confirming consent. Mac audio uses ScreenCaptureKit to receive other apps’ playback, including notifications. It requests Screen & System Audio Recording access and registers only an audio output. Apple Speech may process audio remotely. Use headphones with Both to avoid acoustic duplication. The labels indicate audio sources, not individual people.
+
+Claude is optional. Suggest reply sends up to four recent turns (3,000 characters), the meeting name and scope to Anthropic. Automatic questions are opt-in and use Mac audio in Both mode. Export before clearing or quitting. Screen-sharing privacy, long-call continuity and AirPods handoffs are not certified.
 
 ## Requirements
 
@@ -59,4 +61,4 @@ proper Xcode application target created before microphone and screen-capture wor
 
 ## Next engineering milestone
 
-Add replaceable `AudioCapture`, `TranscriptionProvider`, and `CueProvider` protocols. Implement authorized ScreenCaptureKit system-audio capture and AVAudioEngine microphone capture as independent channels, then benchmark streaming transcription before selecting a provider. Do not add real customer capture until consent UX, provider retention terms, and privacy testing are complete.
+Before release, test with AirPods selected as output and the built-in microphone selected as input. Verify Mac audio alone transcribes a known phrase with microphone access off. In Both mode verify overlapping local and remote speech, pause/resume, disconnect/reconnect and a two-hour call. A source failure must visibly pause the session. Confirm the overlay is hidden before sharing and review provider retention before using customer data.
