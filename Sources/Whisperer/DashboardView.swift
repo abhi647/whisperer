@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DashboardView: View {
+    @State private var confirmClear = false
     @EnvironmentObject private var model: AppModel
     @Environment(\.openWindow) private var openWindow
     @State private var selection: DashboardSection = .session
@@ -21,6 +22,9 @@ struct DashboardView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 980, minHeight: 680)
+        .confirmationDialog("Clear the transcript and cues? This cannot be undone.", isPresented: $confirmClear) {
+            Button("Clear session", role: .destructive) { model.clearSession() }
+        }
         .onChange(of: model.overlayVisible) { _, isVisible in
             if isVisible { openWindow(id: "overlay") }
         }
@@ -81,7 +85,7 @@ struct DashboardView: View {
                 .frame(width: 58, height: 58)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(model.isCapturing ? "Whisperer is listening" : "Ready when you are").font(.title2.weight(.semibold))
-                    Text(model.isCapturing ? "Speak naturally. Final transcript turns create cues automatically." : "Confirm consent, then start a private session.")
+                    Text(model.isCapturing ? "Use Suggest reply to send recent speech to Claude." : "Apple Speech may process microphone audio remotely.")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -94,18 +98,33 @@ struct DashboardView: View {
                 }
             }
             Divider()
+            if !model.sessionOpen && !model.transcript.isEmpty {
+                Text("Export your transcript before clearing it to start another meeting.")
+                HStack {
+                    Button("Export…") { model.exportTranscript() }
+                    Button("Clear for new meeting") { confirmClear = true }
+                }
+            }
+            HStack {
+                Toggle("Auto-send questions to Claude", isOn: $model.automaticCues)
+                    .disabled(!model.hasAnthropicKey || model.sessionOpen)
+                Button(model.generating ? "Thinking…" : "Suggest reply") { model.requestCue() }
+                    .disabled(!model.isCapturing || model.transcript.isEmpty || model.generating)
+            }
+            Text("Claude receives up to four recent turns, the meeting name and scope. Audio comes from your microphone only.")
+                .font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 12) {
                 Toggle(isOn: $model.consentConfirmed) {
                     Label("Participant consent confirmed", systemImage: "checkmark.shield").font(.callout.weight(.medium))
                 }
                 .toggleStyle(.checkbox)
-                .disabled(model.isCapturing)
+                .disabled(model.sessionOpen)
                 Spacer()
                 Button {
                     model.overlayVisible = true
                     openWindow(id: "overlay")
                 } label: { Label("Teleprompter", systemImage: "rectangle.inset.filled") }
-                if model.isCapturing || model.status == .paused {
+                if model.sessionOpen {
                     Button(model.status == .paused ? "Resume" : "Pause", systemImage: model.status == .paused ? "play.fill" : "pause.fill") { model.togglePause() }
                     Button("Stop", systemImage: "stop.fill", role: .destructive) { model.stopSession() }
                 } else {
@@ -135,10 +154,10 @@ struct DashboardView: View {
 
     private var readinessCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeading("Production readiness", icon: "checkmark.seal")
-            ReadinessRow(title: "Microphone transcription", ready: model.microphone.isAvailable)
-            ReadinessRow(title: "Claude cue generation", ready: model.hasAnthropicKey, actionTitle: model.hasAnthropicKey ? nil : "Configure") { selection = .settings }
-            ReadinessRow(title: "Privacy reminder", ready: !model.showPrivacyWarning)
+            SectionHeading("Session checks", icon: "checkmark.seal")
+            Text(model.microphone.isAvailable ? "Microphone receiving audio" : "Microphone inactive")
+            Text(model.hasAnthropicKey ? "Claude key saved · connection unverified" : "Add a Claude key in Settings")
+            Text("Hide the teleprompter before screen sharing.").foregroundStyle(.secondary)
         }
         .whispererCard().frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -167,7 +186,7 @@ struct DashboardView: View {
                 Button("Copy", systemImage: "doc.on.doc") { model.copyTranscript() }.disabled(model.transcript.isEmpty)
                 Button("Export…", systemImage: "square.and.arrow.up") { model.exportTranscript() }.disabled(model.transcript.isEmpty)
                 Menu {
-                    Button("Clear session", systemImage: "trash", role: .destructive) { model.clearSession() }
+                    Button("Clear session", systemImage: "trash", role: .destructive) { confirmClear = true }.disabled(model.sessionOpen)
                 } label: { Image(systemName: "ellipsis.circle") }
                 .menuStyle(.borderlessButton)
             }
@@ -213,6 +232,7 @@ struct DashboardView: View {
                     Picker("Knowledge scope", selection: $model.selectedScope) { ForEach(KnowledgeScope.allCases) { Text($0.rawValue).tag($0) } }
                     TextField("Customer or meeting name", text: $model.customerName).textFieldStyle(.roundedBorder)
                 }
+                .disabled(model.sessionOpen || !model.transcript.isEmpty)
                 .whispererCard()
                 NoticeBanner(message: "Whisperer does not attempt to hide itself from screen sharing. Verify what is being shared before every meeting.", tone: .privacy)
             }

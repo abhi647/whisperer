@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class AppModel: ObservableObject {
-    @Published var status: SessionStatus = .idle
+    @Published private(set) var status: SessionStatus = .idle
     @Published var activeCue: CueCard?
     @Published var cueQueue: [CueCard] = []
     @Published var transcript: [TranscriptTurn] = []
@@ -15,50 +15,66 @@ final class AppModel: ObservableObject {
     @Published var overlayVisible = false
     @Published var focusMode = false
     @Published var expanded = false
-    @Published var showPrivacyWarning = false
+    @Published var showPrivacyWarning = true
+    @Published var automaticCues = false
+    @Published private(set) var generating = false
     @Published var incomingAudio = AudioChannel(name: "System audio (coming soon)", level: 0, isAvailable: false)
-    @Published var microphone = AudioChannel(name: "Mac microphone", level: 0, isAvailable: true)
+    @Published var microphone = AudioChannel(name: "Mac microphone", level: 0, isAvailable: false)
     @Published var lastError: String?
     @Published var anthropicKeyInput = ""
     @Published private(set) var hasAnthropicKey = false
     @Published private(set) var sessionStartedAt: Date?
     @Published private(set) var sessionEndedAt: Date?
 
-    private let transcriptionService = SpeechTranscriptionService()
+    private let transcriptionService: any Transcribing
+    private var cueTask: Task<Void, Never>?
     private let keychain = KeychainStore()
     private var microphoneTask: Task<Void, Never>?
     private var partialTranscriptID: UUID?
 
-    init() {
+    init(service: any Transcribing = SpeechTranscriptionService()) {
+        transcriptionService = service
         hasAnthropicKey = ((try? keychain.value(for: .anthropicAPIKey)) ?? nil)?.isEmpty == false
     }
 
-    var canStart: Bool { consentConfirmed && status != .listening && status != .preparing }
+    var canStart: Bool { consentConfirmed && !sessionOpen && transcript.isEmpty }
+    var sessionOpen: Bool { isCapturing || status == .preparing || status == .paused }
     var queueCount: Int { cueQueue.count }
-    var isCapturing: Bool { status == .listening || status == .preparing || status == .ready || status == .privacyWarning }
+    var isCapturing: Bool { status == .listening }
 
     func startSession() {
         guard consentConfirmed else {
             lastError = "Confirm your responsibility for meeting consent before capture starts."
             return
         }
+        guard canStart else { return }
         lastError = nil
         sessionStartedAt = .now
         sessionEndedAt = nil
-        status = .listening
-        overlayVisible = true
-        evaluateDisplayPrivacy()
+        overlayVisible = false
         startMicrophoneCapture()
     }
 
     func stopSession() {
+        suspendCapture()
+        consentConfirmed = false
+        automaticCues = false
+        overlayVisible = false
+        sessionEndedAt = .now
+        status = .stopped
+    }
+
+    private func suspendCapture() {
+        cueTask?.cancel()
+        cueTask = nil
+        generating = false
+        partialTranscriptID = nil
+        microphone.isAvailable = false
         microphoneTask?.cancel()
         microphoneTask = nil
         transcriptionService.stop()
         incomingAudio.level = 0
         microphone.level = 0
-        sessionEndedAt = .now
-        status = .stopped
     }
 
     func formattedDuration(at date: Date = .now) -> String {
@@ -103,44 +119,11 @@ final class AppModel: ObservableObject {
     }
 
     func togglePause() {
-        if status == .paused {
-            status = .listening
+        if status == .paused && consentConfirmed {
             startMicrophoneCapture()
-        } else if status == .listening || status == .ready || status == .preparing {
-            microphoneTask?.cancel()
-            microphoneTask = nil
-            transcriptionService.stop()
-            incomingAudio.level = 0
-            microphone.level = 0
+        } else if isCapturing || status == .preparing {
+            suspendCapture()
             status = .paused
-        }
-    }
-
-    func requestDemoCue() {
-        guard status != .paused else { return }
-        status = .preparing
-        transcript.append(TranscriptTurn(
-            speaker: "Customer",
-            text: "How would you move SAP data to Snowflake without breaking reporting?",
-            language: "English",
-            isFinal: true
-        ))
-
-        Task {
-            try? await Task.sleep(for: .milliseconds(650))
-            let cue = CueCard(
-                sayNow: "I would start by understanding your current SAP extraction method.\n\nThen I would design incremental updates with validation and recovery.",
-                continuation: [
-                    "Map the existing data flows and reporting dependencies.",
-                    "Agree on freshness requirements and acceptable downtime.",
-                    "Validate reconciliation, retries and data quality before cutover."
-                ],
-                askNext: "Do you need near-real-time reporting, or would scheduled refreshes meet the business need?",
-                meaning: "Design the migration around the reporting contract first, then prove that every update can be checked and recovered.",
-                pronunciation: "idempotency — eye-dem-POH-tuhn-see",
-                evidence: []
-            )
-            enqueue(cue)
         }
     }
 
@@ -150,8 +133,7 @@ final class AppModel: ObservableObject {
         } else {
             cueQueue.append(cue)
         }
-        status = .ready
-        overlayVisible = true
+        if cueQueue.count > 10 { cueQueue.removeFirst() }
     }
 
     func nextCue() {
@@ -191,25 +173,27 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func evaluateDisplayPrivacy() {
-        showPrivacyWarning = NSScreen.screens.count < 2
-        if showPrivacyWarning { status = .privacyWarning }
-    }
-
     private func startMicrophoneCapture() {
+        status = .preparing
         microphoneTask?.cancel()
         microphoneTask = Task {
             do {
                 let updates = try await transcriptionService.start()
-                microphone.isAvailable = true
+                try Task.checkCancellation()
                 for try await update in updates {
                     guard !Task.isCancelled else { break }
-                    microphone.level = update.audioLevel
-                    guard !update.text.isEmpty else { continue }
+                    if update.text.isEmpty {
+                        microphone.isAvailable = true
+                        status = .listening
+                        microphone.level = update.audioLevel
+                        continue
+                    }
                     applyTranscript(update)
                 }
+                throw TranscriptionError.microphoneUnavailable
             } catch {
-                microphone.isAvailable = false
+                guard !Task.isCancelled else { return }
+                stopSession()
                 lastError = error.localizedDescription
                 status = .unavailable
             }
@@ -222,31 +206,35 @@ final class AppModel: ObservableObject {
             transcript[index].text = update.text
             transcript[index].isFinal = update.isFinal
         } else {
-            let turn = TranscriptTurn(speaker: "You", text: update.text, language: Locale.current.localizedString(forIdentifier: Locale.current.identifier) ?? "Local", isFinal: update.isFinal)
+            let turn = TranscriptTurn(speaker: "Microphone", text: update.text, language: Locale.current.localizedString(forIdentifier: Locale.current.identifier) ?? "Local", isFinal: update.isFinal)
             transcript.append(turn)
             partialTranscriptID = turn.id
         }
 
         guard update.isFinal else { return }
         partialTranscriptID = nil
-        generateCue(for: update.text)
+        if automaticCues && update.text.contains("?") { requestCue() }
     }
 
-    private func generateCue(for text: String) {
+    func requestCue() {
+        guard isCapturing, !transcript.isEmpty, !generating else { return }
+        let text = String(transcript.suffix(4).map(\.text).joined(separator: "\n").suffix(3000))
         guard let apiKey = try? keychain.value(for: .anthropicAPIKey), !apiKey.isEmpty else {
             lastError = "Transcript captured. Add an Anthropic API key to generate live cues."
             return
         }
         let provider = ClaudeCueProvider(apiKey: apiKey)
         let context = CueContext(customerName: customerName, scope: selectedScope)
-        status = .preparing
-        Task {
+        generating = true
+        cueTask = Task {
+            defer { if !Task.isCancelled { generating = false } }
             do {
-                enqueue(try await provider.generateCue(for: text, context: context))
-                lastError = nil
+                let cue = try await provider.generateCue(for: text, context: context)
+                try Task.checkCancellation()
+                enqueue(cue)
             } catch {
+                guard !Task.isCancelled else { return }
                 lastError = error.localizedDescription
-                status = .listening
             }
         }
     }

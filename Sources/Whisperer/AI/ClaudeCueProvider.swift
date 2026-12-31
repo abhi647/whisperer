@@ -34,6 +34,7 @@ struct ClaudeCueProvider: CueProvider {
 
     func generateCue(for transcript: String, context: CueContext) async throws -> CueCard {
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
+        request.timeoutInterval = 20
         request.httpMethod = "POST"
         request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
         request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")

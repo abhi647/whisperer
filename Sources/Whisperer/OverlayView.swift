@@ -19,6 +19,7 @@ struct OverlayView: View {
                     Image(systemName: model.status == .paused ? "play.fill" : "pause.fill")
                 }
                 .buttonStyle(.plain)
+                .disabled(!model.sessionOpen)
                 .accessibilityLabel(model.status == .paused ? "Resume capture" : "Pause capture")
                 Button {
                     model.overlayVisible = false
@@ -30,7 +31,7 @@ struct OverlayView: View {
             }
 
             if model.showPrivacyWarning {
-                Label("Privacy is not verified on a single display. Hide the overlay before full-display sharing.", systemImage: "exclamationmark.shield")
+                Label("Screen sharing may show this window. Hide it before sharing.", systemImage: "exclamationmark.shield")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(WhispererTheme.warning)
                     .fixedSize(horizontal: false, vertical: true)
@@ -85,7 +86,7 @@ struct OverlayView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(model.status == .paused ? "Capture paused" : "Listening for a question")
+                    Text(model.isCapturing ? "Listening for a question" : model.status.rawValue)
                         .font(.title2.weight(.semibold))
                     Text("Your next speaking cue will stay fixed here until you advance it.")
                         .foregroundStyle(WhispererTheme.secondary)

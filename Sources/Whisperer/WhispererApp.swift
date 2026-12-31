@@ -9,13 +9,7 @@ struct WhispererApp: App {
         WindowGroup("Whisperer", id: "dashboard") {
             DashboardView()
                 .environmentObject(model)
-                .task {
-#if DEBUG
-                    guard ProcessInfo.processInfo.environment["WHISPERER_AUTOSTART_TEST"] == "1" else { return }
-                    model.consentConfirmed = true
-                    model.startSession()
-#endif
-                }
+
         }
         .defaultSize(width: 980, height: 680)
 
@@ -122,7 +116,8 @@ private struct MenuBarContent: View {
         }
         Divider()
         Button(model.status == .paused ? "Resume capture" : "Pause capture") { model.togglePause() }
-            .disabled(model.status == .idle || model.status == .stopped)
+            .disabled(!model.sessionOpen)
+        Button("Stop session") { model.stopSession() }.disabled(!model.sessionOpen)
         Button("Next cue") { model.nextCue() }.disabled(model.queueCount == 0)
         Button("Hide teleprompter") {
             model.overlayVisible = false

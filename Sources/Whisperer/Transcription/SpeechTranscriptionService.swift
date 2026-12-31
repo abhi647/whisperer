@@ -29,72 +29,110 @@ enum TranscriptionError: LocalizedError {
 }
 
 @MainActor
-final class SpeechTranscriptionService {
-    private let engine = AVAudioEngine()
+protocol Transcribing: AnyObject {
+    func start() async throws -> AsyncThrowingStream<TranscriptionUpdate, Error>
+    func stop()
+}
+
+@MainActor
+final class SpeechTranscriptionService: Transcribing {
+    private let microphone = MicrophoneCaptureService()
+    private var pump: Task<Void, Never>?
+    private var watchdog: Task<Void, Never>?
+    private var lastFrame = ContinuousClock.now
+    private var generation = UUID()
+    private var attempts = 0
+    private var recognizer: SFSpeechRecognizer?
     private let permissions = CapturePermissions()
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
     private var continuation: AsyncThrowingStream<TranscriptionUpdate, Error>.Continuation?
 
-    func start(locale: Locale = .current) async throws -> AsyncThrowingStream<TranscriptionUpdate, Error> {
+    func start() async throws -> AsyncThrowingStream<TranscriptionUpdate, Error> {
         stop()
 
         guard await permissions.requestMicrophone() == .authorized else {
             throw TranscriptionError.microphonePermissionDenied
         }
+        try Task.checkCancellation()
         guard await Self.requestSpeechAuthorization() == .authorized else {
             throw TranscriptionError.speechPermissionDenied
         }
-        guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.isAvailable else {
+        try Task.checkCancellation()
+        guard let recognizer = SFSpeechRecognizer(locale: .current), recognizer.isAvailable else {
             throw TranscriptionError.recognizerUnavailable
         }
 
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else {
-            throw TranscriptionError.microphoneUnavailable
+        let frames = try await microphone.start()
+        try Task.checkCancellation()
+        self.recognizer = recognizer
+        let (stream, output) = AsyncThrowingStream<TranscriptionUpdate, Error>.makeStream()
+        continuation = output
+        attempts = 0
+        beginRecognition()
+        lastFrame = .now
+        pump = Task { [weak self] in
+            for await frame in frames {
+                guard !Task.isCancelled, let self else { return }
+                lastFrame = .now
+                recognitionRequest?.append(frame.buffer)
+                output.yield(.init(text: "", isFinal: false, audioLevel: frame.buffer.normalizedLevel))
+            }
         }
+        watchdog = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                guard let self else { return }
+                if lastFrame.duration(to: .now) > .seconds(5) {
+                    output.finish(throwing: TranscriptionError.microphoneUnavailable)
+                    stop()
+                    return
+                }
+            }
+        }
+        return stream
+    }
 
+    private func beginRecognition() {
+        guard let recognizer else { return }
+        let token = UUID()
+        generation = token
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.addsPunctuation = true
         recognitionRequest = request
-
-        let (stream, streamContinuation) = AsyncThrowingStream<TranscriptionUpdate, Error>.makeStream(
-            bufferingPolicy: .bufferingNewest(24)
-        )
-        continuation = streamContinuation
-
         recognitionTask = recognizer.recognitionTask(with: request) { @Sendable [weak self] result, error in
-            let text = result?.bestTranscription.formattedString
-            let isFinal = result?.isFinal ?? false
+            let text = result?.bestTranscription.formattedString ?? ""
+            let final = result?.isFinal == true
             Task { @MainActor [weak self] in
-                guard let self else { return }
-                if let text, !text.isEmpty {
-                    self.continuation?.yield(TranscriptionUpdate(text: text, isFinal: isFinal, audioLevel: 0))
+                guard let self, generation == token else { return }
+                if !text.isEmpty {
+                    attempts = 0
+                    continuation?.yield(.init(text: text, isFinal: final, audioLevel: 0))
                 }
-                if let error {
-                    self.continuation?.finish(throwing: error)
-                    self.stop()
+                if final {
+                    beginRecognition()
+                } else if let error {
+                    attempts += 1
+                    if attempts <= 2 && text.isEmpty {
+                        beginRecognition()
+                    } else {
+                        continuation?.finish(throwing: error)
+                        stop()
+                    }
                 }
             }
         }
-
-        input.installTap(onBus: 0, bufferSize: 1_024, format: format) { @Sendable buffer, _ in
-            request.append(buffer)
-            let level = buffer.normalizedLevel
-            streamContinuation.yield(TranscriptionUpdate(text: "", isFinal: false, audioLevel: level))
-        }
-        engine.prepare()
-        try engine.start()
-        return stream
     }
 
     func stop() {
-        if engine.isRunning {
-            engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
-        }
+        generation = UUID()
+        pump?.cancel()
+        pump = nil
+        watchdog?.cancel()
+        watchdog = nil
+        microphone.stop()
+        recognizer = nil
         recognitionRequest?.endAudio()
         recognitionTask?.cancel()
         continuation?.finish()
